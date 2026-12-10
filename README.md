@@ -6,14 +6,14 @@ Restaurant reservation and management web application. Guests browse the menu an
 
 ## Status
 
-This project is in progress. The backend API is built and tested. The user interface exists as an interactive prototype in plain JavaScript with sample data; it is being rebuilt in React and will then be connected to the API.
+This project is in progress. The backend API is built and tested. The React frontend uses the prototype's design (its styles, layouts, photos and floor plan) and runs on the real API. The plain JavaScript prototype is kept for reference.
 
 | Part | State |
 | --- | --- |
-| Django REST API (auth, availability, reservations, waitlist, tables, customers, insights) | Done, 25 automated tests |
+| Django REST API (auth, availability, reservations, waitlist, tables, customers, insights) | Done, 26 automated tests |
 | Interactive prototype (all guest and staff screens, light and dark mode) | Done, uses sample data, not connected to the API |
-| React frontend | In progress |
-| Integration of React with the API | Planned, early December |
+| React frontend in the prototype's design (home, menu, reserve, waitlist, accounts, My bookings, staff area) | Done, in `frontend/` |
+| Integration of React with the API | Done in code; see `frontend/README.md` for run steps |
 | Email notifications, password reset email | Not built |
 
 ## Features
@@ -32,13 +32,14 @@ This project is in progress. The backend API is built and tested. The user inter
 
 - **Backend:** Python, Django 5, Django REST Framework, token authentication, django-cors-headers
 - **Database:** SQLite in development, PostgreSQL when `POSTGRES_DB` is set
-- **Frontend (planned):** React
+- **Frontend:** React 18 and Vite, calls the API with fetch, no UI library
 - **Prototype:** vanilla JavaScript, CSS custom properties, no build tools required
 
 ## Repository structure
 
 ```
 backend/      Django project and the reservations app (models, services, API, tests)
+frontend/     React app (Vite) that uses the API
 prototype/    Interactive front-end prototype (src/ modules, built single-file demo)
 docs/         Iteration I and II documents, screenshots
 ```
@@ -58,6 +59,18 @@ python manage.py seed              # 12 tables + demo accounts: staff / staffpas
 python manage.py runserver         # API at http://127.0.0.1:8000/api/
 python manage.py test              # runs the 25 automated tests
 ```
+
+### Frontend
+
+With the backend running:
+
+```bash
+cd frontend
+npm install
+npm run dev                        # http://localhost:5173
+```
+
+Sign in with the demo accounts above, or book as a guest. More in [frontend/README.md](frontend/README.md).
 
 The demo accounts are for local development only. Settings read `DJANGO_SECRET_KEY` and `DJANGO_DEBUG` from the environment; set them before deploying anywhere.
 
@@ -106,7 +119,7 @@ Open Tuesday to Sunday, first seating 5:00 PM, last seating 8:30 PM, 90 minute s
 
 ## Known limitations
 
-Menu items, prices, the restaurant story, address and phone are placeholders. Opening hours are set in backend settings; the editor exists only in the prototype.
+Menu items, prices, the restaurant story, address and phone are placeholders. Opening hours are set in backend settings; the hours editor and the contact-details editor exist only in the prototype.
 
 ## Author
 

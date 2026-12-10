@@ -1,0 +1,4 @@
+/* Only what the React version adds on top of the prototype styles. */
+.demo-note{margin:0;color:var(--muted);font-size:13px}
+.busyline{color:var(--muted);padding:18px 4px}
+.srnote{position:absolute;left:-9999px}
