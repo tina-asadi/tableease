@@ -1,56 +1,58 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { api } from '../api.js';
-import { Badge, Field, Notice } from '../components/ui.jsx';
-import { prettyDate, prettyTime } from '../util.js';
+import { useToast } from '../app-context.jsx';
+import { fmtD, fmtT, mmss, toMin } from '../lib.js';
+import Reserve from './Reserve.jsx';
 
+// Guests without an account find a booking with its number and their email.
 export default function Manage() {
-  const [ref, setRef] = useState('');
-  const [email, setEmail] = useState('');
-  const [res, setRes] = useState(null);
+  const toast = useToast();
+  const [f, setF] = useState({ ref: '', email: '' });
   const [err, setErr] = useState('');
-  const [msg, setMsg] = useState('');
+  const [found, setFound] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const [now, setNow] = useState(Date.now());
+  useEffect(() => { const t = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(t); }, []);
 
-  async function find(e) {
-    e.preventDefault(); setErr(''); setMsg(''); setRes(null);
-    try { setRes(await api.lookup(ref.trim(), email.trim())); } catch (x) { setErr(x.message); }
-  }
-  async function cancel() {
-    setErr('');
-    try { setRes(await api.cancelGuest(res.reference, email.trim())); setMsg('Your reservation is cancelled.'); } catch (x) { setErr(x.message); }
+  async function submit(e) {
+    e.preventDefault();
+    if (!f.ref.trim() || !f.email.trim()) { setErr('Enter your reservation number and email.'); return; }
+    setBusy(true); setErr('');
+    try { setFound(await api.lookup(f.ref.trim(), f.email.trim())); window.scrollTo({ top: 0 }); }
+    catch (x) { setErr(x.status === 404 ? 'No reservation matches that number and email. Check them and try again.' : x.message); }
+    finally { setBusy(false); }
   }
   async function respond(accept) {
-    setErr('');
     try {
-      setRes(await api.respondOffer({ reference: res.reference, email: email.trim(), accept }));
-      setMsg(accept ? 'Table accepted. See you soon!' : 'Offer declined. Thank you for letting us know.');
-    } catch (x) { setErr(x.message); }
+      await api.respondOffer({ reference: found.reference, email: found.email, accept });
+      setFound(await api.lookup(found.reference, found.email));
+      toast(accept ? 'Booked from the waitlist. The table is yours.' : 'Offer declined.');
+    } catch (x) { setErr(x.message); setFound(null); }
   }
-  const open = res && ['PENDING', 'CONFIRMED'].includes(res.status);
 
+  if (found) {
+    const left = found.hold_until ? new Date(found.hold_until).getTime() - now : 0;
+    return (
+      <>
+        {found.status === 'HOLD' && (
+          <section className="banner offer" role="status">
+            <div><strong>A table opened up.</strong> Table {found.table_code} is held for you on {fmtD(found.date)} at {fmtT(toMin(found.start_time))} for {found.party_size}. Hold ends in <strong>{mmss(left)}</strong>.</div>
+            <div className="row"><button type="button" className="btn primary" onClick={() => respond(true)}>Confirm this table</button><button type="button" className="btn" onClick={() => respond(false)}>No thanks</button></div>
+          </section>
+        )}
+        <Reserve key={found.reference + found.status} found={found} />
+      </>
+    );
+  }
   return (
-    <div className="stack narrow">
-      <h1>Find my booking</h1>
-      <p className="muted">Enter the booking number (for example TE-1A2B3C) and the email you used.</p>
-      <form className="card stack" onSubmit={find}>
-        <Field label="Booking number"><input required value={ref} onChange={(e) => setRef(e.target.value)} placeholder="TE-" /></Field>
-        <Field label="Email"><input required type="email" value={email} onChange={(e) => setEmail(e.target.value)} /></Field>
-        <button className="btn">Find booking</button>
+    <div className="login card">
+      <div><span className="label">Manage a booking</span><h2 style={{ marginTop: 4 }}>Find your reservation</h2><p className="muted small" style={{ margin: '6px 0 0' }}>No account needed. Enter the reservation number from your confirmation and the email you booked with.</p></div>
+      <form id="manageform" className="stack" style={{ gap: 12 }} noValidate onSubmit={submit}>
+        <div className="field"><label htmlFor="m-ref">Reservation number</label><input id="m-ref" name="m-ref" placeholder="TE-A1B2C3" value={f.ref} onChange={(e) => setF({ ...f, ref: e.target.value })} aria-invalid={err ? 'true' : undefined} aria-describedby={err ? 'm-err' : undefined} /></div>
+        <div className="field"><label htmlFor="m-email">Email</label><input id="m-email" name="m-email" type="email" value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} aria-invalid={err ? 'true' : undefined} /></div>
+        {err ? <p className="err" id="m-err" role="alert" style={{ color: 'var(--burgundy)', fontWeight: 600, margin: 0 }}>{err}</p> : null}
+        <button className="btn primary big" type="submit" disabled={busy}>{busy ? 'Looking…' : 'Find my booking'}</button>
       </form>
-      <Notice>{err}</Notice>
-      <Notice kind="ok">{msg}</Notice>
-      {res && (
-        <section className="card stack" aria-label="Booking details">
-          <h2>{res.reference} <Badge status={res.status} /></h2>
-          <p>{prettyDate(res.date)} at {prettyTime(res.start_time.slice(0, 5))}<br />Table {res.table_code}, party of {res.party_size}<br />{res.customer_name}</p>
-          {res.status === 'HOLD' && (
-            <div className="stack">
-              <Notice kind="info">A table was held for you from the waitlist. Accept it before the hold ends{res.hold_until ? ` (${new Date(res.hold_until).toLocaleTimeString('en-CA', { hour: 'numeric', minute: '2-digit' })})` : ''}.</Notice>
-              <div className="row"><button className="btn" onClick={() => respond(true)}>Accept this table</button><button className="btn danger" onClick={() => respond(false)}>Decline</button></div>
-            </div>
-          )}
-          {open && <button className="btn danger" onClick={cancel}>Cancel reservation</button>}
-        </section>
-      )}
     </div>
   );
 }
