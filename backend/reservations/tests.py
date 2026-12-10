@@ -72,6 +72,13 @@ class AvailabilityTests(Base):
         r = self.api.get("/api/availability/", {"date": self.day, "party": 2})
         self.assertEqual(len(r.data["slots"]), 8)  # 5:00 to 8:30 in 30 minute steps
 
+    def test_day_levels_report_how_many_tables_are_free(self):
+        r = self.api.get("/api/availability/", {"date": self.day, "party": 2})
+        self.assertTrue(all(s["free"] == 12 for s in r.data["slots"]))  # nothing booked yet, 12 tables seat 2
+        self.book("W1", "19:00", 2)
+        r = self.api.get("/api/availability/", {"date": self.day, "party": 2})
+        self.assertEqual(next(s["free"] for s in r.data["slots"] if s["time"] == "19:00"), 11)
+
     def test_closed_on_monday(self):
         r = self.api.get("/api/availability/", {"date": str(next_open_day(0)), "party": 2})
         self.assertFalse(r.data["open"])

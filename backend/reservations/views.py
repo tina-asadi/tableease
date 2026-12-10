@@ -89,8 +89,11 @@ class AvailabilityView(APIView):
                                  "tables": DiningTableSerializer(tables, many=True).data})
             if not services.is_open(day):
                 return Response({"date": day, "open": False, "slots": []})
-            slots = [{"time": f"{s // 60:02d}:{s % 60:02d}", "level": services.level(day, s, party)}
-                     for s in services.slot_minutes()]
+            slots = []
+            for s in services.slot_minutes():
+                free_n = len(services.available_tables(day, s, party))
+                slots.append({"time": f"{s // 60:02d}:{s % 60:02d}", "level": services.level(day, s, party),
+                              "free": free_n})  # how many tables could seat this party at that time
             return Response({"date": day, "open": True, "party": party, "slots": slots})
         except services.ReservationError as e:
             return fail(e)
